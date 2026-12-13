@@ -140,3 +140,13 @@ def test_daily_task_does_not_go_through_the_management_command(fake_tmdb, monkey
     # Patching the command itself catches call_command however it's imported.
     monkeypatch.setattr(Command, "handle", no_commands)
     task()
+
+
+def test_imdbids_limits_the_lookup_to_those_movies(fake_tmdb):
+    for imdbid in ("tt1", "tt2", "tt3"):
+        MovieFactory(imdbid=imdbid)
+    fake_tmdb.find.update({"tt1": 1, "tt2": 2, "tt3": 3})
+
+    assert run(imdbids=["tt2"]) == MappingResult(mapped=1, unmatched=0, failed=0)
+    assert fake_tmdb.calls == [("find", "tt2")]
+    assert [tmdb_id(i) for i in ("tt1", "tt2", "tt3")] == [None, 2, None]

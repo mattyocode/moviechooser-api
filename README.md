@@ -117,6 +117,17 @@ TMDB data goes in the `tmdb` cache, Django's database cache (the `django_cache` 
 - A failed lookup is remembered for 60 seconds, so an outage doesn't send a request to TMDB on every panel open.
 - The regions list is kept for 7 days. If TMDB can't supply it, the built-in list is served and the failure is remembered for 60 seconds.
 
+## Fixing a wrong IMDb ID
+
+`imdbid` is the movie's primary key, so it can't be edited in the admin. `fix_imdbid OLD NEW` moves the movie to the new ID in one transaction: it saves a copy under `NEW`, repoints every row that references the old ID (reviews, list items, the plot, and the genre, director and actor links), and deletes the old row. The slug is kept, so links to the movie still work. It refuses when `OLD` doesn't exist, when `NEW` is already taken, or when either one isn't an ID like `tt0113277`.
+
+The TMDB ID, poster path and plot were all found through the wrong ID, so the command then clears the TMDB ID and poster path and runs `map_tmdb_ids` for that one movie, followed by `fetch_plots --force` and `build_plot_embeddings --force` for it. These run after the move is committed. If one fails (for example, with no `TMDB_READ_TOKEN`), the move still stands and the command exits with an error that names the commands to re-run. If TMDB has no match for the new ID, the movie is left unmapped and the daily job retries it.
+
+```bash
+docker compose -f docker-compose.dev.yml exec movies python manage.py fix_imdbid tt0000001 tt0000002
+docker compose -f docker-compose.prod.yml exec api python manage.py fix_imdbid tt0000001 tt0000002
+```
+
 ## Background jobs
 
 Celery runs background and scheduled work. Both compose files (dev and prod) run three extra services next to the API:

@@ -31,9 +31,9 @@ class MappingResult:
         return f"mapped={self.mapped} unmatched={self.unmatched} failed={self.failed}"
 
 
-def map_tmdb_ids(limit=None, sleep=DEFAULT_SLEEP, client=None):
+def map_tmdb_ids(limit=None, sleep=DEFAULT_SLEEP, client=None, imdbids=None):
     """Look up a TMDB movie ID, and its poster path, for every movie that
-    doesn't have an ID.
+    doesn't have an ID, or only those of them in imdbids when it's given.
 
     Raises tmdb.TMDBNotConfigured before touching anything when no token is
     set. A failed lookup is logged and counted, and the run carries on.
@@ -42,6 +42,8 @@ def map_tmdb_ids(limit=None, sleep=DEFAULT_SLEEP, client=None):
         client = tmdb.get_tmdb_client()
 
     movies = Movie.objects.filter(tmdb_id__isnull=True).order_by("imdbid")
+    if imdbids is not None:
+        movies = movies.filter(imdbid__in=imdbids)
     if limit is not None:
         movies = movies[: max(limit, 0)]
 
